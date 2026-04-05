@@ -1,0 +1,16 @@
+{
+  "best_params": {
+    "loss_function": "MultiClass",
+    "bootstrap_type": "MVS",
+    "learning_rate": 0.053703391225052306,
+    "depth": 6,
+    "l2_leaf_reg": 4.07231901501122,
+    "random_strength": 0.40973774027391635,
+    "colsample_bylevel": 0.3082105933735068,
+    "leaf_estimation_iterations": 6,
+    "one_hot_max_size": 19,
+    "auto_class_weights": "SqrtBalanced",
+    "subsample": 0.690738848421212
+  },
+  "best_value": 0.5221060494568066
+}

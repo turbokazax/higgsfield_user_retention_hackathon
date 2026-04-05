@@ -1,0 +1,16 @@
+{
+  "best_params": {
+    "loss_function": "MultiClass",
+    "bootstrap_type": "Bernoulli",
+    "learning_rate": 0.05603723806558551,
+    "depth": 6,
+    "l2_leaf_reg": 0.5866268810031784,
+    "random_strength": 4.268407710065499,
+    "colsample_bylevel": 0.28682761769143117,
+    "leaf_estimation_iterations": 5,
+    "one_hot_max_size": 20,
+    "auto_class_weights": "SqrtBalanced",
+    "subsample": 0.5806106436270022
+  },
+  "best_value": 0.5227187034404269
+}
