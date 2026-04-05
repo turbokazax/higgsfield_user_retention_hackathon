@@ -11,6 +11,7 @@
 | Weighted F1 (blind test) | **0.4733** |
 | Problem type | 3-class multiclass |
 | Model | CatBoost Classifier |
+| Team rating | In Top 15 / 60 entries|
 
 ---
 
