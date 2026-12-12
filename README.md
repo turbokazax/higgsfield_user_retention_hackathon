@@ -1,99 +1,51 @@
-# 🔮 Churn Prediction — Hackathon Submission
+# The Retention Architect · HackNU 2026
 
-> Predicting voluntary and involuntary user churn using behavioral time-series features and CatBoost.
+**Top 15 of 60 teams on the Higgsfield AI track.** We used the first 14 days of activity to predict what would happen at the end of a subscriber's first month. Our CatBoost model scored **0.4733 weighted F1** on a blind test set of **7,000 users**.
 
----
+A customer who cancels and a customer whose card is declined both disappear from the next month's revenue. They need different responses. We trained one classifier to distinguish retention (`not_churned`), voluntary cancellation (`vol_churn`) and involuntary churn (`invol_churn`).
 
-## 🏆 Result
+## Why the timing of activity mattered
 
-| Metric | Score |
-|---|---|
-| Weighted F1 (blind test) | **0.4733** |
-| Problem type | 3-class multiclass |
-| Model | CatBoost Classifier |
-| Team rating | In Top 15 / 60 entries|
+Two subscribers can generate 100 items each. One runs all 100 generations on the first day and never comes back. The other keeps returning through day 14. A single count makes them look identical.
 
----
+We joined six event tables into **217 features for 90,000 users**. Daily generation counts, week-to-week changes, the last active day, retries and failure rates captured how usage evolved. We also tracked transactions, purchase amounts, plan type, country and payment friction, including 3-D Secure checks.
 
-## 🎯 Problem Framing
+## Validation and blind test
 
-We treated churn as a **three-class classification problem**:
+We trained on August–October sign-ups and held out November sign-ups. We ran **50 Optuna trials** to tune CatBoost, including learning rate, depth, regularization and class weights.
 
-| Class | Description |
-|---|---|
-| `not_churned` | User remained active |
-| `vol_churn` | User left voluntarily |
-| `invol_churn` | User was churned involuntarily (e.g. payment failure) |
+| Evaluation | Weighted F1 |
+| --- | ---: |
+| November holdout, first feature set | 0.5236 |
+| November holdout, fourth iteration | 0.5355 |
+| Blind test, 7,000 users | 0.4733 |
 
----
+Adding time-aware features accounted for most of the holdout gain. Removing calendar features lowered validation F1 by 0.0009. Removing payment proxies in a separate run lowered it by 0.0013. These checks measure sensitivity to the two feature groups. Other features can still encode similar information.
 
-## 🛠️ Pipeline Overview
+The blind score was 0.0622 below the final holdout score. The test cohort had a different class distribution, so the two scores describe different populations.
 
-```
-Raw Tables
-    │
-    ▼
-Feature Engineering (per user)
-    │
-    ▼
-User-Level Mega Table (one row per user)
-    │
-    ▼
-CatBoost Multiclass Classifier
-    │
-    ▼
-SHAP Explainability + Intervention Mapping
-```
+## From predictions to interventions
 
----
+We used SHAP to inspect global feature importance and explain individual predictions. We grouped the signals into five categories to suggest interventions worth testing.
 
-## 🔧 Feature Engineering
+| Signal | Possible explanation | Follow-up to test |
+| --- | --- | --- |
+| Sharp drop in activity | Disengagement | Offer an onboarding walkthrough |
+| Repeated payment failures | Payment friction | Prompt a payment method update |
+| High generation failure rate | Technical or quality issues | Offer targeted support |
+| Usage patterns poorly matched to a plan | Product mismatch | Recommend a more suitable plan |
+| Little spend or generation activity | Limited value so far | Surface relevant features |
 
-We pulled data from multiple tables and merged everything into a single user-level dataset. Key feature groups:
+These are hypotheses about user behavior. The reported scores measure classification performance. Establishing an intervention’s effect would require a separate experiment.
 
-### 📋 Core Features
-- **Transactions** — success/failure counts, failure rates, 3DS friction, country mismatch indicators
-- **Purchases** — count, total & average spend, purchase type breakdown, first/last purchase type
-- **Subscription** — plan, country, cohort, subscription start date parts
+## Notebook guide
 
-### ⏱️ Time-Aware Engagement Features *(most impactful)*
-The biggest signal came from **what users did in their first 14 days**:
+| Notebook | Purpose |
+| --- | --- |
+| [Build test features](build_test_mega_v4.ipynb) | Aggregate the test events and align the columns with the training table. |
+| [Train and validate](catboost_v4.ipynb) | Inspect the time split, CatBoost parameters and Optuna search. |
+| [Without calendar variables](catboost_no_calendar.ipynb) · [Without payment proxies](catboost_no_payment_proxies.ipynb) | Compare each feature removal against the full model. |
+| [SHAP analysis](catboost_v4_with_shap.ipynb) | Inspect feature contributions and individual predictions. |
+| [Final submission](catboost_v4_final_submission.ipynb) | Follow the final fit and prediction export. |
 
-- Daily generation counts (`gen_day_1` → `gen_day_14`)
-- Week 1 vs. Week 2 activity comparison
-- Activity decay trajectory
-- Number of active days & last active day
-- Retry patterns and session intensity
-- NSFW, failed, and completed generation trends
-
-> A user who spikes on Day 1 and disappears looks very different from one who stays steady — total counts alone miss this entirely.
-
----
-
-## 🤖 Model & Validation
-
-- **Model:** CatBoost multiclass classifier — handles categoricals natively, robust on messy tabular data
-- **Validation:** Out-of-time split (trained on earlier cohorts, validated on a later month) to match real test conditions
-- **Tuning:** Optuna for hyperparameter search (learning rate, depth, regularization, class weights, etc.)
-- **Missing values:** Numeric → `0` (absence of activity), Categorical → `"missing"` (so the model can learn from gaps)
-- **Skewed features:** `log1p`-transformed heavy-tailed generation volume columns
-
----
-
-## 💡 Explainability
-
-We used **SHAP** to make predictions interpretable — both globally (feature importance) and locally (per-user explanations). Raw feature contributions were mapped into business-friendly **reason buckets**:
-
-| Bucket | Example Signal | Intervention |
-|---|---|---|
-| 📉 Engagement drop-off | Activity decay after Day 3 | Reactivation nudge, onboarding follow-up |
-| 💳 Payment friction | High failure rate, 3DS flags | Retry logic, payment method prompts |
-| ⚙️ Technical / quality friction | High failed generation rate | Support outreach, quality improvements |
-| 🔀 Product mismatch | Low NSFW + wrong plan type | Plan recommendation, feature education |
-| 💸 Low value realization | Low spend, few generations | Usage tips, feature discovery campaigns |
-
----
-
-## 📁 Stack
-
-`CatBoost` · `Optuna` · `SHAP` · `pandas` · `scikit-learn`
+The notebooks use Python, pandas, scikit-learn, CatBoost, Optuna and SHAP. They expect the competition CSVs and locally configured paths. Review those paths and the feature schema before running them. Numeric activity gaps are generally filled with zero, categorical gaps with `missing`, and selected heavy-tailed counts use `log1p`.
